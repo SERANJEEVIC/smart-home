@@ -1,83 +1,42 @@
-# Forest Home PWA — frontend starter
+# Forest Home PWA — integration build 1.0
 
-A mobile-first, installable, offline-first smart-home dashboard in a white + forest-green minimalist style.
+## What this package does
+- White + forest-green responsive PWA.
+- Reads the existing ESP32 v41 status API:
+  - `GET /api/status`
+  - `GET /api/buttons`
+  - `GET /api/scenes/list`
+  - `GET /api/espnow/slaves`
+  - `GET /api/log`
+- Displays live controller status, configured devices, scenes and recent activity.
+- Caches the static app shell for offline opening.
+- Stores only the controller URL in browser local storage.
+- Does not store Wi-Fi passwords, Telegram tokens, MQTT credentials, Firebase secrets or PINs.
 
-## Included
-- Responsive PWA dashboard
-- Service-worker app-shell caching
-- IndexedDB settings and last-known status cache
-- Automatic local-first / remote API fallback
-- Water tank visual levels, pump control and device list
-- API adapter contract for ESP32 or a home-server gateway
-- No Telegram bot token in the browser
+## Important security status
+This is deliberately **read-only**. The uploaded ESP32 firmware exposes sensitive configuration through endpoints such as `/api/wifi/get`, `/api/tg/get`, `/api/mqtt/get`, and `/api/firebase/get`. It also uses wildcard CORS and its `/api/auth/login` endpoint only checks a PIN; it does not issue a session token that other routes enforce. Therefore this PWA does not call any configuration or relay-control endpoint.
 
-## Run locally
-A PWA service worker requires HTTPS or localhost.
+Do not expose the current firmware's HTTP server to the public internet. Rotate any real secrets that were present in the uploaded source. Replace default AP/admin credentials before deployment.
 
-```bash
-python -m http.server 8080
-```
-Open `http://localhost:8080`. For phone installation and LAN hardware access, host the folder on your home server over HTTPS (or use a trusted local HTTPS setup). `localhost` on a phone means the phone itself, not your home server.
+## Browser networking limitation
+GitHub Pages serves this PWA over HTTPS. Browsers generally block `fetch()` from an HTTPS page to an ordinary HTTP ESP32 endpoint as mixed active content. This build expects a trusted HTTPS local gateway or a future properly secured HTTPS endpoint. Do not work around this by exposing port 80 publicly or disabling browser security.
 
-## Configure
-Open Settings in the app:
-- Local base URL: for example `http://espwater.local` (only if the ESP32 serves this API and the phone can resolve the hostname).
-- Remote base URL: your authenticated HTTPS home-server API endpoint.
-- Mode: Automatic (local first), Local only, or Remote only.
-- API key: optional bearer key for the API gateway.
+## Upload to GitHub Pages
+1. Extract this ZIP.
+2. In your `forest-home-pwa` repository, choose **Add file → Upload files**.
+3. Upload the contents of this folder (not the enclosing folder).
+4. Commit to `main`.
+5. GitHub Pages should redeploy automatically.
 
-Automatic mode tries local `/api/status` first and then remote `/api/status`. It sends commands to whichever base URL most recently passed the status check.
+## Firmware integration still required
+The existing `.ino` includes `webapp.h`, which was not part of the uploaded source. This PWA was built against the API routes visible in the `.ino`; it does not replace `webapp.h` or patch firmware security. Before enabling relay control, implement server-side authentication for every protected route, remove secret-returning GET responses, validate state-changing requests, add rate limiting and CSRF/origin protections, and use TLS via a trusted local gateway. Keep pump/tank safety interlocks in local firmware.
 
-## Required API contract
+## API response assumptions
+- `/api/status` returns counts, Wi-Fi/AP status, MQTT/Firebase/Alexa flags, time/date and IP. The source shown does not include a `version` field in this response, so the UI treats firmware version as unknown/default.
+- `/api/buttons` returns `{ "buttons": [...] }`.
+- `/api/scenes/list` returns `{ "scenes": [...] }`.
+- `/api/espnow/slaves` returns `{ "slaves": [...] }`.
+- `/api/log` is rendered defensively because its exact schema depends on `logToJson()`.
 
-`GET /api/status` response example:
-
-```json
-{
-  "overhead_percent": 32,
-  "sump_percent": 41,
-  "pump": {"state": "OFF", "mode": "AUTO", "message": "Waiting for tank level"},
-  "devices": [
-    {"id": "light_living", "name": "Living room light", "type": "light", "state": "OFF"},
-    {"id": "fan_bedroom", "name": "Bedroom fan", "type": "fan", "state": "ON"},
-    {"id": "water_monitor", "name": "Water monitor", "type": "sensor", "state": "ONLINE"}
-  ]
-}
-```
-
-`POST /api/command` request:
-
-```json
-{"device":"light_living","state":"ON"}
-```
-
-Successful response:
-
-```json
-{"ok":true,"message":"Command accepted"}
-```
-
-The gateway should validate device IDs, authenticate the caller, rate-limit commands, and return the actual device state after the ESP32 confirms it. Never treat HTTP acceptance alone as proof that a relay changed.
-
-## Recommended architecture
-
-```text
-Android PWA
-  ├─ Local Wi-Fi ──> ESP32 local API ──> ESP-NOW ──> ESP8266 nodes
-  └─ Internet ──> authenticated HTTPS home-server gateway
-                     ├─ MQTT / local ESP32 link
-                     └─ Telegram Bot service (separate inbound commands + notifications)
-```
-
-Telegram Bot API is not a safe direct browser transport. Do not put the bot token in `app.js`, HTML, local storage, or the PWA. Keep it on the home server. The PWA's remote API and Telegram bot should call the same server-side command service.
-
-## Hardware safety
-- Keep sump-empty, overhead-tank-full, dry-run, overload and timeout protection on the ESP32/controller.
-- Remote pump ON should be a request only; ESP32 must reject it if safety conditions are not met.
-- Add command IDs, acknowledgements and state reconciliation in the gateway before production use.
-- Do not expose ESP32 directly to the public internet. Use an authenticated private tunnel or VPN / secure reverse proxy.
-- Use HTTPS. Browsers may block mixed-content requests from an HTTPS PWA to an HTTP device endpoint; configure a trusted local HTTPS gateway or a suitable same-origin secure bridge for production.
-- Configure CORS on the local and remote API for the PWA origin.
-
-## Current scope / limitations
-This is a working frontend starter with a simulated fallback view. Real hardware control becomes active after the API contract above is implemented on the ESP32 or, preferably, your home-server gateway. The automation, activity and detailed water screens are marked as next-stage UI items.
+## Future ESP-NOW devices
+The UI reads the existing slave summary but does not yet pair, add, remove or control slaves. Those operations should be enabled only after the firmware API has proper authentication and authorization.

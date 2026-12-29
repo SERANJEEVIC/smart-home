@@ -3,87 +3,83 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#174c38">
-  <meta name="description" content="Private, offline-first smart home dashboard">
-  <link rel="manifest" href="manifest.webmanifest">
-  <link rel="icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="styles.css">
-  <title>My Home</title>
+  <meta name="theme-color" content="#174b35">
+  <meta name="description" content="Forest Home smart home dashboard">
+  <title>Forest Home</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/icon-192.png">
+  <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="#" aria-label="My Home"><span class="brand-mark">⌂</span> My Home</a>
+    <a class="brand" href="./" aria-label="Forest Home home">
+      <span class="brand-mark">F</span><span>Forest <b>Home</b></span>
+    </a>
     <div class="top-actions">
-      <button class="icon-btn" id="refreshBtn" title="Refresh status" aria-label="Refresh status">↻</button>
-      <button class="avatar" title="Settings" id="settingsShortcut">R</button>
+      <span id="connectionPill" class="pill neutral"><i></i> Not connected</span>
+      <button id="refreshBtn" class="icon-btn" title="Refresh status" aria-label="Refresh status">↻</button>
     </div>
   </header>
 
   <main class="shell">
-    <section class="hero">
-      <p class="eyebrow" id="greeting">YOUR HOME</p>
-      <h1>All <em>calm</em> at home.</h1>
-      <div class="connection-line"><span class="status-dot" id="connectionDot"></span><span id="connectionText">Checking connection…</span><span class="mode-pill" id="modePill">AUTO</span></div>
-    </section>
-
-    <section class="notice" id="notice" aria-live="polite">
-      <span>♧</span><span id="noticeText">Your home status will appear here.</span>
-    </section>
-
-    <section class="section">
-      <div class="section-heading"><h2>Your water</h2><button class="text-btn" data-view="water">Details ›</button></div>
-      <div class="tank-grid">
-        <article class="tank-card">
-          <div class="tank-illustration" aria-hidden="true"><div class="water-fill" id="overheadFill"></div><span>OH</span></div>
-          <div><strong class="percent" id="overheadPercent">--%</strong><h3>Overhead tank</h3><p class="muted" id="overheadState">Waiting for data</p></div>
-        </article>
-        <article class="tank-card">
-          <div class="tank-illustration" aria-hidden="true"><div class="water-fill" id="sumpFill"></div><span>SUM</span></div>
-          <div><strong class="percent" id="sumpPercent">--%</strong><h3>Sump</h3><p class="muted" id="sumpState">Waiting for data</p></div>
-        </article>
+    <section class="welcome">
+      <div>
+        <p class="eyebrow">SMART HOME CONTROL</p>
+        <h1>Good morning.</h1>
+        <p class="muted">Your home, thoughtfully connected.</p>
       </div>
+      <div class="date-card"><span id="todayLabel">Today</span><strong id="clockLabel">--:--</strong></div>
     </section>
 
-    <section class="pump-card">
-      <div class="pump-icon">◉</div>
-      <div class="pump-info"><h3>Water pump</h3><p id="pumpMessage">Waiting for controller status</p></div>
-      <div class="pump-actions"><span class="auto-label" id="pumpMode">AUTO</span><button class="switch" id="pumpSwitch" aria-label="Toggle pump" aria-pressed="false"><span></span></button></div>
+    <section class="notice" id="securityNotice">
+      <span class="notice-icon">盾</span>
+      <div><strong>Protected integration mode</strong><p>This release reads live controller status only. Relay commands and configuration changes remain disabled until the ESP32 API authentication patch is installed.</p></div>
     </section>
 
-    <section class="section">
-      <div class="section-heading"><h2>Your devices</h2><button class="text-btn" data-view="devices">See all ›</button></div>
-      <div class="device-list" id="deviceList">
-        <div class="empty">Loading device list…</div>
+    <section class="section-head"><div><p class="eyebrow">OVERVIEW</p><h2>Home status</h2></div><span id="lastUpdated" class="muted small">Waiting for controller</span></section>
+    <section class="stats-grid">
+      <article class="stat-card"><span class="stat-icon">⌂</span><span class="stat-label">Configured devices</span><strong id="deviceCount">—</strong><small>ESP32 relay registry</small></article>
+      <article class="stat-card"><span class="stat-icon">●</span><span class="stat-label">Switches ON</span><strong id="onCount">—</strong><small>Current reported state</small></article>
+      <article class="stat-card"><span class="stat-icon">⌁</span><span class="stat-label">ESP-NOW nodes</span><strong id="slaveCount">—</strong><small id="slaveOnline">Not reported</small></article>
+      <article class="stat-card"><span class="stat-icon">◷</span><span class="stat-label">Controller time</span><strong id="controllerTime">—</strong><small id="controllerDate">Waiting for sync</small></article>
+    </section>
+
+    <section class="section-head"><div><p class="eyebrow">YOUR DEVICES</p><h2>Device list</h2></div><span class="small muted" id="deviceSub">Live data when connected</span></section>
+    <section id="deviceList" class="device-list">
+      <div class="empty"><span class="empty-icon">⌂</span><strong>No live controller data yet</strong><p>Connect to your ESP32 through a secure, browser-accessible local gateway.</p></div>
+    </section>
+
+    <section class="section-head"><div><p class="eyebrow">AUTOMATION</p><h2>Scenes</h2></div></section>
+    <section id="sceneList" class="scene-list"><div class="empty compact">Scenes will appear when the controller is connected.</div></section>
+
+    <section class="section-head"><div><p class="eyebrow">CONTROLLER</p><h2>Connection details</h2></div></section>
+    <section class="panel connection-panel">
+      <label for="controllerUrl">Secure controller URL</label>
+      <div class="url-row"><input id="controllerUrl" type="url" inputmode="url" placeholder="https://your-secure-local-gateway"><button id="saveUrlBtn" class="primary small-btn">Save</button></div>
+      <p class="hint">Do not enter passwords or tokens here. A GitHub Pages HTTPS app cannot normally call an ESP32 HTTP address directly because browsers block mixed-content requests. Use a trusted HTTPS local gateway or a properly secured HTTPS endpoint.</p>
+      <div class="detail-grid">
+        <div><span>Firmware</span><strong id="firmwareVersion">Unknown</strong></div>
+        <div><span>Controller IP</span><strong id="controllerIp">Unknown</strong></div>
+        <div><span>Wi-Fi</span><strong id="wifiState">Unknown</strong></div>
+        <div><span>MQTT</span><strong id="mqttState">Unknown</strong></div>
+        <div><span>Firebase</span><strong id="firebaseState">Unknown</strong></div>
+        <div><span>Alexa</span><strong id="alexaState">Unknown</strong></div>
       </div>
+      <p id="connectionMessage" class="status-message">Set a secure controller URL to begin.</p>
+      <button id="testBtn" class="secondary full">Test connection</button>
     </section>
 
-    <section class="section lower-grid">
-      <button class="tile" data-view="automation"><span class="tile-icon">◷</span><strong>Automation</strong><small>Schedules & rules</small></button>
-      <button class="tile" data-view="activity"><span class="tile-icon">≋</span><strong>Activity</strong><small>Recent events</small></button>
-      <button class="tile" data-view="settings"><span class="tile-icon">⚙</span><strong>Settings</strong><small>Connection & setup</small></button>
-    </section>
-    <p class="footer-note">Local-first home control · Device safety stays on the ESP32</p>
+    <section class="section-head"><div><p class="eyebrow">ACTIVITY</p><h2>Recent events</h2></div></section>
+    <section id="activityList" class="panel activity-list"><p class="muted">Activity will appear when the controller is connected.</p></section>
+
+    <footer><span class="brand-mini">FOREST HOME</span><span>Private-by-design · Local-first</span><span>Version 1.0.0</span></footer>
   </main>
-
   <nav class="bottom-nav" aria-label="Main navigation">
-    <button class="nav-item active" data-view="home"><span>⌂</span>Home</button>
-    <button class="nav-item" data-view="water"><span>◉</span>Water</button>
-    <button class="nav-item" data-view="devices"><span>▦</span>Devices</button>
-    <button class="nav-item" data-view="settings"><span>⚙</span>Settings</button>
+    <a class="active" href="#top" aria-current="page"><span>⌂</span>Home</a>
+    <a href="#deviceList"><span>▦</span>Devices</a>
+    <a href="#sceneList"><span>✧</span>Scenes</a>
+    <a href="#securityNotice"><span>♢</span>Security</a>
   </nav>
-
-  <dialog id="settingsDialog" class="dialog">
-    <form method="dialog" id="settingsForm">
-      <div class="dialog-head"><h2>Connection settings</h2><button class="icon-btn" value="cancel" aria-label="Close">×</button></div>
-      <label>ESP32 local base URL<input id="localUrl" type="url" placeholder="http://espwater.local"></label>
-      <label>Remote API base URL<input id="remoteUrl" type="url" placeholder="https://your-private-domain.example"></label>
-      <label>Connection mode<select id="connectionMode"><option value="auto">Automatic (local first)</option><option value="local">Local only</option><option value="remote">Remote only</option></select></label>
-      <label>API access key (optional)<input id="apiKey" type="password" autocomplete="off" placeholder="Keep this private"></label>
-      <p class="hint">Do not put a Telegram bot token here. The bot token belongs only on your home server.</p>
-      <div class="dialog-actions"><button class="secondary" value="cancel">Cancel</button><button class="primary" id="saveSettings" value="default">Save settings</button></div>
-    </form>
-  </dialog>
-  <div id="toast" class="toast" role="status"></div>
-  <script src="app.js"></script>
+  <script src="./app.js" defer></script>
 </body>
 </html>

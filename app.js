@@ -1,45 +1,109 @@
-/* Forest Home PWA
- * Hardware contract used by this frontend:
- * GET  {base}/api/status
- * POST {base}/api/command  JSON: {"device":"light_living","state":"ON"}
- * POST {base}/api/command  JSON: {"device":"pump","state":"ON"}
- * GET /api/status should return:
- * { "overhead_percent":32, "sump_percent":41, "pump":{"state":"OFF","mode":"AUTO"},
- *   "devices":[{"id":"light_living","name":"Living room light","type":"light","state":"OFF"}] }
- */
-const DEFAULTS={localUrl:"http://espwater.local",remoteUrl:"",mode:"auto",apiKey:""};
-const DEMO={
- overhead_percent:32,sump_percent:41,pump:{state:"OFF",mode:"AUTO"},
- devices:[
-  {id:"light_living",name:"Living room light",type:"light",state:"OFF"},
-  {id:"fan_bedroom",name:"Bedroom fan",type:"fan",state:"ON"},
-  {id:"light_kitchen",name:"Kitchen light",type:"light",state:"OFF"},
-  {id:"water_node",name:"Water monitor",type:"sensor",state:"ONLINE"}
- ]
-};
-let settings={...DEFAULTS}, currentStatus=structuredClone(DEMO), activeBase=null, toastTimer;
-const $=id=>document.getElementById(id);
-const iconFor=t=>({light:"☼",fan:"✣",sensor:"◉",switch:"⏻"}[t]||"⌁");
-function toast(message){const el=$("toast");el.textContent=message;el.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove("show"),2600)}
-function cleanBase(v){return (v||"").trim().replace(/\/+$/,"")}
-async function loadSettings(){try{const v=await getKV("settings");if(v)settings={...DEFAULTS,...v}}catch{}}
-function saveKV(k,v){return new Promise((resolve,reject)=>{const req=indexedDB.open("forest-home",1);req.onupgradeneeded=()=>req.result.createObjectStore("kv");req.onsuccess=()=>{const db=req.result,tx=db.transaction("kv","readwrite");tx.objectStore("kv").put(v,k);tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error)};req.onerror=()=>reject(req.error)})}
-function getKV(k){return new Promise((resolve,reject)=>{const req=indexedDB.open("forest-home",1);req.onupgradeneeded=()=>req.result.createObjectStore("kv");req.onsuccess=()=>{const tx=req.result.transaction("kv","readonly"),r=tx.objectStore("kv").get(k);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)};req.onerror=()=>reject(req.error)})}
-function headers(){const h={"Content-Type":"application/json"};if(settings.apiKey)h.Authorization="Bearer "+settings.apiKey;return h}
-async function requestStatus(base){const r=await fetch(cleanBase(base)+"/api/status",{headers:headers(),cache:"no-store",signal:AbortSignal.timeout(3500)});if(!r.ok)throw Error("HTTP "+r.status);return await r.json()}
-async function discover(){const order=settings.mode==="local"?["local"]:settings.mode==="remote"?["remote"]:["local","remote"];for(const path of order){const base=path==="local"?settings.localUrl:settings.remoteUrl;if(!base)continue;try{const data=await requestStatus(base);activeBase=base;setConnection(path,true);return data}catch{}}activeBase=null;setConnection("offline",false);return null}
-function setConnection(path,ok){$("connectionDot").className="status-dot "+(ok?"online":"offline");$("connectionText").textContent=path==="local"?"Connected · Local Wi-Fi":path==="remote"?"Connected · Remote": "No controller connection";$("modePill").textContent=path==="local"?"LOCAL":path==="remote"?"REMOTE":"OFFLINE"}
-function render(data){if(!data)return;currentStatus={...currentStatus,...data};const oh=Number(data.overhead_percent),su=Number(data.sump_percent);if(Number.isFinite(oh)){$("overheadPercent").textContent=Math.round(oh)+"%";$("overheadFill").style.height=Math.max(0,Math.min(100,oh))+"%";$("overheadState").textContent=oh>=90?"Nearly full":oh<=15?"Low level":"Steady"}if(Number.isFinite(su)){$("sumpPercent").textContent=Math.round(su)+"%";$("sumpFill").style.height=Math.max(0,Math.min(100,su))+"%";$("sumpState").textContent=su<=15?"Low level":"Steady"}
- const pump=data.pump||{};const on=String(pump.state||"OFF").toUpperCase()==="ON";$("pumpSwitch").classList.toggle("on",on);$("pumpSwitch").setAttribute("aria-pressed",String(on));$("pumpMode").textContent=pump.mode||"AUTO";$("pumpMessage").textContent=pump.message||(on?"Pump is running":"Pump is stopped");
- const list=Array.isArray(data.devices)?data.devices:DEMO.devices;$("deviceList").innerHTML="";list.forEach(d=>{const on=String(d.state).toUpperCase()==="ON";const row=document.createElement("div");row.className="device-row";const ic=document.createElement("div");ic.className="device-icon";ic.textContent=iconFor(d.type);const meta=document.createElement("div");meta.className="device-meta";const strong=document.createElement("strong");strong.textContent=d.name||d.id;const small=document.createElement("small");small.textContent=d.type==="sensor"?"Sensor / monitor":"ESP device";meta.append(strong,small);const state=document.createElement("span");state.className="device-state";state.textContent=d.state;row.append(ic,meta,state);if(d.type!=="sensor"){const b=document.createElement("button");b.className="device-toggle "+(on?"on":"");b.textContent=on?"ON":"OFF";b.addEventListener("click",()=>sendCommand(d.id,on?"OFF":"ON"));row.append(b)}$("deviceList").append(row)});
- $("noticeText").textContent=data.notice||"Home monitoring is active. Safety rules run on the controller."}
-async function sendCommand(device,state){if(!activeBase){toast("Controller offline. Command not sent.");return}if(device==="pump"&&state==="ON"&&!confirm("Request pump ON? The ESP32 must still enforce tank and sump safety interlocks."))return;try{const r=await fetch(activeBase+"/api/command",{method:"POST",headers:headers(),body:JSON.stringify({device,state}),signal:AbortSignal.timeout(5000)});if(!r.ok)throw Error("HTTP "+r.status);const result=await r.json().catch(()=>({}));if(result.ok===false)throw Error(result.message||"Command rejected");toast("Command accepted · checking device state");await refresh()}catch(e){toast("Command failed: "+e.message)}}
-async function refresh(){const data=await discover();if(data){render(data);await saveKV("lastStatus",data).catch(()=>{});return}const cached=await getKV("lastStatus").catch(()=>null);if(cached){render(cached);$("noticeText").textContent="Showing last saved status · controller currently unreachable"}else render(DEMO)}
-function openSettings(){ $("localUrl").value=settings.localUrl;$("remoteUrl").value=settings.remoteUrl;$("connectionMode").value=settings.mode;$("apiKey").value=settings.apiKey;$("settingsDialog").showModal()}
-$("settingsShortcut").addEventListener("click",openSettings);document.querySelectorAll('[data-view="settings"]').forEach(b=>b.addEventListener("click",openSettings));
-$("settingsForm").addEventListener("submit",async e=>{if(e.submitter?.id!=="saveSettings")return;e.preventDefault();settings={localUrl:cleanBase($("localUrl").value),remoteUrl:cleanBase($("remoteUrl").value),mode:$("connectionMode").value,apiKey:$("apiKey").value};await saveKV("settings",settings);$("settingsDialog").close();toast("Settings saved");refresh()});
-$("refreshBtn").addEventListener("click",refresh);$("pumpSwitch").addEventListener("click",()=>sendCommand("pump",String(currentStatus.pump?.state||"OFF").toUpperCase()==="ON"?"OFF":"ON"));
-document.querySelectorAll(".nav-item").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll(".nav-item").forEach(x=>x.classList.toggle("active",x===b));const v=b.dataset.view;if(v==="home")window.scrollTo({top:0,behavior:"smooth"});else if(v==="water"||v==="devices")document.querySelector(v==="water"?".tank-grid":".device-list").scrollIntoView({behavior:"smooth",block:"center"});else if(v==="settings")openSettings();else toast(v+" screen is planned for the next build")}));
-document.querySelectorAll(".tile").forEach(b=>b.addEventListener("click",()=>b.dataset.view==="settings"?openSettings():toast(b.dataset.view+" screen is planned for the next build")));
-if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
-(async()=>{await loadSettings();const cached=await getKV("lastStatus").catch(()=>null);if(cached)render(cached);else render(DEMO);await refresh();setInterval(refresh,15000)})();
+const $ = (id) => document.getElementById(id);
+const state = { base: localStorage.getItem("forest_controller_url") || "", connected: false, timer: null };
+
+function setPill(mode, text) {
+  const el = $("connectionPill");
+  el.className = "pill " + mode;
+  el.innerHTML = `<i></i>${text}`;
+}
+function cleanBase(value) {
+  return value.trim().replace(/\/+$/, "");
+}
+function safeText(value, fallback = "—") {
+  return value === undefined || value === null || value === "" ? fallback : String(value);
+}
+function formatClock() {
+  const now = new Date();
+  $("todayLabel").textContent = now.toLocaleDateString(undefined, {weekday:"short", day:"numeric", month:"short"});
+  $("clockLabel").textContent = now.toLocaleTimeString(undefined, {hour:"2-digit", minute:"2-digit"});
+}
+function showMessage(message, bad = false) {
+  $("connectionMessage").textContent = message;
+  $("connectionMessage").style.color = bad ? "#9b3c35" : "";
+}
+async function api(path) {
+  if (!state.base) throw new Error("Enter your secure controller URL first.");
+  const url = state.base + path;
+  const response = await fetch(url, { method:"GET", cache:"no-store", credentials:"omit", redirect:"error", headers:{"Accept":"application/json"} });
+  if (!response.ok) throw new Error(`Controller returned HTTP ${response.status}`);
+  return response.json();
+}
+function renderButtons(buttons) {
+  const list = $("deviceList");
+  if (!Array.isArray(buttons) || !buttons.length) {
+    list.innerHTML = `<div class="empty"><span class="empty-icon">⌂</span><strong>No devices configured</strong><p>Your ESP32 did not report any configured relay devices.</p></div>`;
+    return;
+  }
+  list.innerHTML = buttons.map(b => {
+    const isOn = !!b.state;
+    const label = b.pending ? "Pending" : (isOn ? "ON" : "OFF");
+    const klass = b.pending ? "pending" : (isOn ? "on" : "off");
+    const type = Number(b.gpio) < 0 ? "Network device" : `GPIO ${safeText(b.gpio)}`;
+    return `<article class="device-card"><div class="device-main"><span class="device-icon">⌁</span><div><div class="device-name">${escapeHtml(safeText(b.name,"Unnamed device"))}</div><div class="device-meta">ID ${escapeHtml(safeText(b.id))} · ${escapeHtml(type)}</div></div></div><span class="state ${klass}">${label}</span></article>`;
+  }).join("");
+}
+function escapeHtml(v) { return String(v).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function renderScenes(scenes) {
+  const el = $("sceneList");
+  if (!Array.isArray(scenes) || !scenes.length) { el.innerHTML = `<div class="empty compact">No scenes configured.</div>`; return; }
+  el.innerHTML = scenes.map(s => `<article class="scene-card"><strong>✧ ${escapeHtml(s.name || "Scene")}</strong><p>Scene ${escapeHtml(s.id)} · execution is disabled in this release</p></article>`).join("");
+}
+function renderLogs(data) {
+  const entries = Array.isArray(data) ? data : (data.logs || data.entries || []);
+  if (!entries.length) { $("activityList").innerHTML = `<p class="muted">No recent activity reported.</p>`; return; }
+  $("activityList").innerHTML = entries.slice(-8).reverse().map(x => {
+    const name = x.name || x.device || "Controller event";
+    const detail = x.state === true ? "Turned ON" : x.state === false ? "Turned OFF" : (x.src || "Event");
+    return `<div class="activity-row"><strong>${escapeHtml(name)} · ${escapeHtml(detail)}</strong><span>${x.ts ? new Date(Number(x.ts)*1000).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}) : ""}</span></div>`;
+  }).join("");
+}
+async function refresh() {
+  if (!state.base) { setPill("neutral","Not connected"); showMessage("Set a secure controller URL to begin."); return; }
+  setPill("neutral","Connecting…");
+  try {
+    const [status, buttons, scenes, slaves, logs] = await Promise.all([
+      api("/api/status"), api("/api/buttons"), api("/api/scenes/list"), api("/api/espnow/slaves"), api("/api/log")
+    ]);
+    state.connected = true;
+    setPill("online","Controller connected");
+    $("deviceCount").textContent = safeText(status.btns, buttons.buttons?.length ?? "—");
+    $("onCount").textContent = safeText(status.on);
+    $("slaveCount").textContent = safeText(status.slaves);
+    $("slaveOnline").textContent = `${safeText(status.slavesOnline,0)} online · ESP-NOW ${status.espnow ? "ready" : "not ready"}`;
+    $("controllerTime").textContent = safeText(status.time);
+    $("controllerDate").textContent = safeText(status.date);
+    $("firmwareVersion").textContent = "v" + safeText(status.version, "41.0 (reported by source)");
+    $("controllerIp").textContent = safeText(status.ip);
+    $("wifiState").textContent = status.ap ? "Setup AP" : "Connected";
+    $("mqttState").textContent = status.mqtt ? "Connected" : "Disconnected";
+    $("firebaseState").textContent = status.firebase ? "Enabled" : "Disabled";
+    $("alexaState").textContent = status.alexa ? "Enabled" : "Disabled";
+    renderButtons(buttons.buttons || []);
+    renderScenes(scenes.scenes || []);
+    renderLogs(logs);
+    $("lastUpdated").textContent = "Updated " + new Date().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});
+    showMessage("Live status received. Device controls are intentionally read-only until the ESP32 security patch is installed.");
+  } catch (err) {
+    state.connected = false;
+    setPill("offline","Unavailable");
+    showMessage(err.message.includes("Failed to fetch") ? "Browser could not reach the controller. If this PWA is open on GitHub Pages, HTTPS-to-HTTP mixed content may be blocked. A secure local gateway is required." : err.message, true);
+  }
+}
+$("controllerUrl").value = state.base;
+$("saveUrlBtn").addEventListener("click", () => {
+  const value = cleanBase($("controllerUrl").value);
+  if (value && !/^https:\/\//i.test(value)) {
+    showMessage("For this GitHub Pages PWA, use an HTTPS gateway URL. Direct HTTP ESP32 access is blocked by browser mixed-content protection.", true);
+    return;
+  }
+  state.base = value;
+  localStorage.setItem("forest_controller_url", value);
+  showMessage(value ? "Secure controller URL saved on this device." : "Controller URL cleared.");
+  refresh();
+});
+$("refreshBtn").addEventListener("click", refresh);
+$("testBtn").addEventListener("click", refresh);
+formatClock();
+setInterval(formatClock, 30000);
+if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(()=>{}));
+if (state.base) refresh();
