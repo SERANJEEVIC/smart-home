@@ -1,85 +1,39 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#174b35">
-  <meta name="description" content="Forest Home smart home dashboard">
-  <title>Forest Home</title>
-  <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="icon" href="./icons/icon-192.png">
-  <link rel="stylesheet" href="./styles.css">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#14231d"><meta name="description" content="Forest Home smart home control PWA">
+<link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="styles.css">
+<title>Forest Home</title>
 </head>
 <body>
-  <header class="topbar">
-    <a class="brand" href="./" aria-label="Forest Home home">
-      <span class="brand-mark">F</span><span>Forest <b>Home</b></span>
-    </a>
-    <div class="top-actions">
-      <span id="connectionPill" class="pill neutral"><i></i> Not connected</span>
-      <button id="refreshBtn" class="icon-btn" title="Refresh status" aria-label="Refresh status">↻</button>
-    </div>
-  </header>
-
-  <main class="shell">
-    <section class="welcome">
-      <div>
-        <p class="eyebrow">SMART HOME CONTROL</p>
-        <h1>Good morning.</h1>
-        <p class="muted">Your home, thoughtfully connected.</p>
-      </div>
-      <div class="date-card"><span id="todayLabel">Today</span><strong id="clockLabel">--:--</strong></div>
-    </section>
-
-    <section class="notice" id="securityNotice">
-      <span class="notice-icon">盾</span>
-      <div><strong>Protected integration mode</strong><p>This release reads live controller status only. Relay commands and configuration changes remain disabled until the ESP32 API authentication patch is installed.</p></div>
-    </section>
-
-    <section class="section-head"><div><p class="eyebrow">OVERVIEW</p><h2>Home status</h2></div><span id="lastUpdated" class="muted small">Waiting for controller</span></section>
-    <section class="stats-grid">
-      <article class="stat-card"><span class="stat-icon">⌂</span><span class="stat-label">Configured devices</span><strong id="deviceCount">—</strong><small>ESP32 relay registry</small></article>
-      <article class="stat-card"><span class="stat-icon">●</span><span class="stat-label">Switches ON</span><strong id="onCount">—</strong><small>Current reported state</small></article>
-      <article class="stat-card"><span class="stat-icon">⌁</span><span class="stat-label">ESP-NOW nodes</span><strong id="slaveCount">—</strong><small id="slaveOnline">Not reported</small></article>
-      <article class="stat-card"><span class="stat-icon">◷</span><span class="stat-label">Controller time</span><strong id="controllerTime">—</strong><small id="controllerDate">Waiting for sync</small></article>
-    </section>
-
-    <section class="section-head"><div><p class="eyebrow">YOUR DEVICES</p><h2>Device list</h2></div><span class="small muted" id="deviceSub">Live data when connected</span></section>
-    <section id="deviceList" class="device-list">
-      <div class="empty"><span class="empty-icon">⌂</span><strong>No live controller data yet</strong><p>Connect to your ESP32 through a secure, browser-accessible local gateway.</p></div>
-    </section>
-
-    <section class="section-head"><div><p class="eyebrow">AUTOMATION</p><h2>Scenes</h2></div></section>
-    <section id="sceneList" class="scene-list"><div class="empty compact">Scenes will appear when the controller is connected.</div></section>
-
-    <section class="section-head"><div><p class="eyebrow">CONTROLLER</p><h2>Connection details</h2></div></section>
-    <section class="panel connection-panel">
-      <label for="controllerUrl">Secure controller URL</label>
-      <div class="url-row"><input id="controllerUrl" type="url" inputmode="url" placeholder="https://your-secure-local-gateway"><button id="saveUrlBtn" class="primary small-btn">Save</button></div>
-      <p class="hint">Do not enter passwords or tokens here. A GitHub Pages HTTPS app cannot normally call an ESP32 HTTP address directly because browsers block mixed-content requests. Use a trusted HTTPS local gateway or a properly secured HTTPS endpoint.</p>
-      <div class="detail-grid">
-        <div><span>Firmware</span><strong id="firmwareVersion">Unknown</strong></div>
-        <div><span>Controller IP</span><strong id="controllerIp">Unknown</strong></div>
-        <div><span>Wi-Fi</span><strong id="wifiState">Unknown</strong></div>
-        <div><span>MQTT</span><strong id="mqttState">Unknown</strong></div>
-        <div><span>Firebase</span><strong id="firebaseState">Unknown</strong></div>
-        <div><span>Alexa</span><strong id="alexaState">Unknown</strong></div>
-      </div>
-      <p id="connectionMessage" class="status-message">Set a secure controller URL to begin.</p>
-      <button id="testBtn" class="secondary full">Test connection</button>
-    </section>
-
-    <section class="section-head"><div><p class="eyebrow">ACTIVITY</p><h2>Recent events</h2></div></section>
-    <section id="activityList" class="panel activity-list"><p class="muted">Activity will appear when the controller is connected.</p></section>
-
-    <footer><span class="brand-mini">FOREST HOME</span><span>Private-by-design · Local-first</span><span>Version 1.0.0</span></footer>
-  </main>
-  <nav class="bottom-nav" aria-label="Main navigation">
-    <a class="active" href="#top" aria-current="page"><span>⌂</span>Home</a>
-    <a href="#deviceList"><span>▦</span>Devices</a>
-    <a href="#sceneList"><span>✧</span>Scenes</a>
-    <a href="#securityNotice"><span>♢</span>Security</a>
-  </nav>
-  <script src="./app.js" defer></script>
-</body>
-</html>
+<header class="topbar"><button class="iconbtn" id="menuBtn" aria-label="Menu">☰</button><div class="brand"><span class="leaf">❧</span><div><b>Forest Home</b><small>SMART LIVING</small></div></div><div class="top-actions"><span id="connection" class="status"><i></i> Offline</span><button class="iconbtn" id="themeBtn" aria-label="Toggle theme">◐</button></div></header>
+<aside id="sidebar" class="sidebar"><div class="side-head">YOUR HOME <button id="closeMenu">×</button></div><nav id="nav">
+<button class="navitem active" data-page="dashboard">⌂ <span>Dashboard</span></button>
+<button class="navitem" data-page="devices">▦ <span>Devices</span></button>
+<button class="navitem" data-page="scenes">✧ <span>Scenes</span></button>
+<button class="navitem" data-page="schedules">◷ <span>Schedules & timers</span></button>
+<button class="navitem" data-page="network">⌁ <span>ESP-NOW network</span></button>
+<button class="navitem" data-page="activity">≡ <span>Activity log</span></button>
+<button class="navitem" data-page="settings">⚙ <span>Settings</span></button>
+</nav><div class="side-foot">LOCAL-FIRST · ESP32 MASTER</div></aside><div id="scrim"></div>
+<main id="main">
+<section class="page active" id="page-dashboard">
+<div class="welcome"><div><p class="eyebrow">YOUR HOME AT A GLANCE</p><h1>Welcome home<span>.</span></h1><p class="muted">Your home, connected your way.</p></div><div class="home-icon">⌂</div></div>
+<div class="statgrid"><article class="stat"><span>DEVICES</span><strong id="deviceCount">—</strong><small>Configured devices</small></article><article class="stat"><span>ONLINE NODES</span><strong id="onlineCount">—</strong><small>ESP32 / ESP8266</small></article><article class="stat"><span>ACTIVE TIMERS</span><strong id="timerCount">—</strong><small>Schedules & timers</small></article></div>
+<div class="sectionhead"><div><p class="eyebrow">QUICK ACCESS</p><h2>My devices</h2></div><button class="textbtn" data-go="devices">View all →</button></div>
+<div id="dashboardDevices" class="devicegrid"><div class="empty">Connect your ESP32 controller to load device status.</div></div>
+<div class="sectionhead"><div><p class="eyebrow">AUTOMATION</p><h2>Favourite scenes</h2></div><button class="textbtn" data-go="scenes">View all →</button></div><div id="dashboardScenes" class="scenegrid"><div class="empty">Scenes will appear when available from the controller.</div></div>
+<div class="notice"><b>Local-first automation</b><p>Safety rules, schedules and ESP-NOW communication should continue on the ESP32 even when this app or the internet is unavailable.</p></div>
+</section>
+<section class="page" id="page-devices"><div class="pagehead"><p class="eyebrow">CONTROL CENTRE</p><h1>Devices</h1><p class="muted">Live device status from your ESP32 master.</p></div><div class="toolbar"><input id="deviceSearch" placeholder="Search devices…" aria-label="Search devices"><select id="deviceFilter"><option value="all">All devices</option><option value="online">Online</option><option value="on">Switched on</option></select></div><div id="deviceList" class="devicegrid"><div class="empty">No controller connected.</div></div><p class="hint">Relay controls are locked in this build until firmware authentication and command APIs are verified.</p></section>
+<section class="page" id="page-scenes"><div class="pagehead"><p class="eyebrow">ONE TAP AUTOMATION</p><h1>Scenes</h1><p class="muted">Group multiple devices into a single routine.</p></div><div id="sceneList" class="scenegrid"><div class="empty">No scenes received from controller.</div></div></section>
+<section class="page" id="page-schedules"><div class="pagehead"><p class="eyebrow">AUTOMATION TIMELINE</p><h1>Schedules & timers</h1><p class="muted">View automation reported by your controller.</p></div><div id="scheduleList" class="panel empty">Schedule and timer data will appear when supported by the ESP32 API.</div></section>
+<section class="page" id="page-network"><div class="pagehead"><p class="eyebrow">DEVICE CONNECTIVITY</p><h1>ESP-NOW network</h1><p class="muted">ESP32 master and future ESP8266 slave nodes.</p></div><div class="panel"><div class="panelhead"><h3>Controller connection</h3><span class="pill" id="controllerState">Not connected</span></div><label for="controllerUrl">Secure controller / gateway URL</label><input id="controllerUrl" placeholder="https://your-secure-gateway.example"><button class="primary" id="saveController">Save & connect</button><p class="hint">GitHub Pages is HTTPS. Direct HTTP access to an ESP32 IP is blocked by modern browsers as mixed content. Use a secure local gateway or VPN endpoint.</p></div><div class="panel"><div class="panelhead"><h3>Slave nodes</h3><span class="pill">ESP-NOW</span></div><div id="slaveList" class="empty">No node information received.</div></div></section>
+<section class="page" id="page-activity"><div class="pagehead"><p class="eyebrow">WHAT HAPPENED</p><h1>Activity</h1><p class="muted">Recent events reported by the controller.</p></div><div id="activityList" class="panel empty">No activity data received.</div></section>
+<section class="page" id="page-settings"><div class="pagehead"><p class="eyebrow">PREFERENCES</p><h1>Settings</h1><p class="muted">PWA and controller preferences.</p></div><div class="panel settingrow"><div><b>Appearance</b><small>Switch between dark and light theme</small></div><button class="secondary" id="themeSetting">Toggle theme</button></div><div class="panel settingrow"><div><b>Controller endpoint</b><small id="settingsUrl">Not configured</small></div><button class="secondary" data-go="network">Configure</button></div><div class="panel"><b>Security note</b><p class="muted">Do not put Wi-Fi passwords, Telegram bot tokens, Firebase secrets or administrator credentials in this PWA or a public GitHub repository. Configure them through an authenticated local administration channel.</p></div><div class="panel"><b>App version</b><p class="muted">Forest Home PWA v2.0 · Offline shell</p><button class="secondary" id="installBtn" hidden>Install app</button></div></section>
+<footer>FOREST HOME <span>Built for local-first living</span></footer>
+</main>
+<div id="toast" role="status"></div>
+<script src="app.js"></script>
+</body></html>
